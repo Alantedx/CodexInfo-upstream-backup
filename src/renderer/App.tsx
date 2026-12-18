@@ -320,6 +320,9 @@ export function App() {
       ),
     [snapshot?.resets]
   );
+  const cycle = snapshot?.cycleComparisons?.slice(-1)[0]?.current;
+  const input = cycle?.tokenUsage.input;
+  const cached = cycle?.tokenUsage.cachedInput;
   const resetCount = snapshot?.resetCredits?.available ?? sortedResets.length;
   const canExpand = resetCount > 0 && sortedResets.length > 0;
   const resetExpanded = expanded && canExpand;
@@ -430,7 +433,12 @@ export function App() {
               />
             ) : (
               <div className="reset-empty" role="status">
-                {resetCount === 0 ? "没有重置次数" : `重置次数：${resetCount}`}
+                {cycle && cycle.sampleCount > 0 && <div className="cycle-insight">
+                  <div><span>本周期模型</span><strong title={cycle.models.join("、")}>{cycle.models.join("、") || "未识别"}</strong></div>
+                  <div><span>缓存读取占输入</span><strong>{input && input > 0 && cached != null ? `${(cached / input * 100).toFixed(1)}%` : "暂无数据"}</strong></div>
+                  <div><span>已定价请求</span><strong>{cycle.pricedSampleCount ?? "—"} / {cycle.sampleCount}</strong></div>
+                </div>}
+                <div className="sync-line"><span>可用重置次数 {resetCount}</span><span>更新于 {formatDate(snapshot.updatedAt)}</span></div>
               </div>
             )}
 
