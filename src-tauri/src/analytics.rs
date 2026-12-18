@@ -197,7 +197,12 @@ pub(super) fn enrich(
 
 fn same_cycle_end(left: DateTime<Utc>, right: DateTime<Utc>, provider: &str) -> bool {
     // Claude 账号接口的同一重置秒存在小数秒漂移；仅归并统计，不改原始时间。
-    left == right || (provider == "claude" && left.timestamp() == right.timestamp())
+    // Codex can report slightly different reset times for the same window.
+    match provider {
+        "codex" => (left - right).abs() <= Duration::seconds(60),
+        "claude" => left.timestamp() == right.timestamp(),
+        _ => left == right,
+    }
 }
 
 #[derive(Serialize)]
@@ -511,6 +516,75 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn codex_same_cycle_end_merges_within_sixty_seconds() {
+        let base = at("2026-10-27T17:30:00Z");
+        for offset in [-60, -7, 0, 7, 60] {
+            assert!(
+                same_cycle_end(base, base + Duration::seconds(offset), "codex"),
+                "codex should merge the same window at {offset}s"
+            );
+        }
+    }
+
+    #[test]
+    fn codex_same_cycle_end_does_not_merge_past_sixty_seconds_or_five_hours() {
+        let base = at("2026-10-27T17:30:00Z");
+        for offset in [-61, 61] {
+            assert!(
+                !same_cycle_end(base, base + Duration::seconds(offset), "codex"),
+                "codex should not merge the same window at {offset}s"
+            );
+        }
+        for offset in [-5, 5] {
+            assert!(
+                !same_cycle_end(base, base + Duration::hours(offset), "codex"),
+                "codex should not merge a five-hour shift ({offset}h)"
+            );
+        }
+    }
+
+    #[test]
+    fn claude_same_cycle_end_merges_only_within_the_same_second() {
+        let base = at("2026-10-27T17:30:00Z");
+        assert!(same_cycle_end(
+            base + Duration::milliseconds(100),
+            base + Duration::milliseconds(900),
+            "claude"
+        ));
+        assert!(same_cycle_end(
+            base + Duration::milliseconds(900),
+            base + Duration::milliseconds(100),
+            "claude"
+        ));
+        assert!(same_cycle_end(
+            base,
+            base + Duration::milliseconds(999),
+            "claude"
+        ));
+        assert!(!same_cycle_end(
+            base + Duration::milliseconds(999),
+            base + Duration::seconds(1),
+            "claude"
+        ));
+    }
+
+    #[test]
+    fn claude_same_cycle_end_does_not_inherit_the_codex_window_tolerance() {
+        let base = at("2026-10-27T17:30:00Z");
+        for offset in [-7, 7, -60, 60] {
+            assert!(
+                !same_cycle_end(base, base + Duration::seconds(offset), "claude"),
+                "claude must keep the same-second rule at {offset}s"
+            );
+        }
+        assert!(!same_cycle_end(
+            base,
+            base + Duration::hours(5),
+            "claude"
+        ));
+    }
+
+    #[test]
     fn claude_subsecond_reset_drift_keeps_one_cycle_and_original_timestamps() {
         let readings = [
             ("2026-10-27T12:41:44Z", 9, "2026-10-27T17:30:00.324557Z"),
@@ -534,7 +608,7 @@ mod tests {
         assert_eq!(snapshot.windows[0].reset_at, readings[2].2);
         let first = DateTime::parse_from_rfc3339(readings[0].2).unwrap().with_timezone(&Utc);
         let last = DateTime::parse_from_rfc3339(readings[2].2).unwrap().with_timezone(&Utc);
-        assert!(!same_cycle_end(first, last, "codex"));
+        assert!(same_cycle_end(first, last, "codex"));
     }
 
     fn sample(at: &str) -> TokenUsageSample {
