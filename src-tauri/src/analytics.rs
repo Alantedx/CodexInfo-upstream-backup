@@ -352,18 +352,17 @@ fn summarize(
     samples: &[(DateTime<Utc>, &TokenUsageSample)],
     provider: &str,
 ) -> CycleSummary {
-    let cycle_samples = samples
-        .iter()
-        .filter(|(at, _)| *at >= start && *at < end)
-        .map(|(_, sample)| *sample)
-        .collect::<Vec<_>>();
+    // enrich sorts samples once. Borrow the half-open window without copying it.
+    let first = samples.partition_point(|(at, _)| *at < start);
+    let stop = samples.partition_point(|(at, _)| *at < end);
+    let cycle_samples = &samples[first..stop];
     let mut usage = empty_token_usage();
     let mut low = 0.0;
     let mut high = 0.0;
     let mut priced_sample_count = 0;
     let mut models = BTreeSet::new();
     let mut unknown = BTreeSet::new();
-    for sample in &cycle_samples {
+    for &(_, sample) in cycle_samples {
         merge_token_usage(&mut usage, &sample.token_usage);
         models.insert(sample.model.clone());
         if let Some((min, max)) = cost(sample, provider) {
@@ -441,7 +440,7 @@ fn summarize(
         priced_sample_count,
         priced_cost_low_usd: (priced_sample_count > 0).then_some(low),
         priced_cost_high_usd: (priced_sample_count > 0).then_some(high),
-        cache_write_tokens: cycle_samples.iter().map(|sample| sample.cache_write).sum(),
+        cache_write_tokens: cycle_samples.iter().map(|(_, sample)| sample.cache_write).sum(),
         start_at: start.to_rfc3339(),
         end_at: end.to_rfc3339(),
         token_usage: usage,
@@ -468,6 +467,8 @@ fn cost(sample: &TokenUsageSample, provider: &str) -> Option<(f64, f64)> {
     let model = sample.model.as_str();
     let (input_price, cached_price, output_price, write_low, write_high) = if provider == "codex" {
         let (input, cached, output) = match model {
+            // https://developers.openai.com/api/docs/models/gpt-6.3-astra
+            "gpt-6.3-astra" => (8.0, 0.4, 40.0),
             "gpt-6.1-sol" => (2.0, 0.1, 10.0),
             "gpt-6.1-terra" => (1.0, 0.05, 5.0),
             "gpt-6-sol" => (2.0, 0.2, 10.0),
@@ -632,6 +633,8 @@ mod tests {
     fn uses_model_price_and_counts_cached_input_once() {
         let mut sample = sample("2026-10-24T01:00:00Z");
         assert_eq!(cost(&sample, "codex"), Some((2.05, 2.05)));
+        sample.model = "gpt-6.3-astra".into();
+        assert_eq!(cost(&sample, "codex"), Some((8.2, 8.2)));
         sample.model = "gpt-6.1-terra".into();
         assert_eq!(cost(&sample, "codex"), Some((1.025, 1.025)));
         sample.model = "codex-auto-review".into();

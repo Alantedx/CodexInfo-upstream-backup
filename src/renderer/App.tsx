@@ -298,10 +298,16 @@ export function App() {
     }
 
     void boot();
-    const timer = window.setInterval(loadLatest, refreshIntervalMs);
+    // The native sampler keeps running while WebView is hidden.
+    function refreshVisible() {
+      if (!document.hidden) void loadLatest();
+    }
+    document.addEventListener("visibilitychange", refreshVisible);
+    const timer = window.setInterval(refreshVisible, refreshIntervalMs);
 
     return () => {
       mounted = false;
+      document.removeEventListener("visibilitychange", refreshVisible);
       window.clearInterval(timer);
     };
   }, [provider, settings !== null]);
@@ -637,7 +643,7 @@ function UsageCard({ window }: { window: UsageWindow }) {
     <article className="usage-card">
       <div className="usage-head">
         <span>{window.label}</span>
-        <strong>{Math.round(remainingPercent)}% 剩余</strong>
+        <strong>{remainingPercent <= 10 ? "即将用尽" : remainingPercent <= 25 ? "余量较低" : ""}</strong>
       </div>
       <div className="usage-main">
         <strong>{numberFormatter.format(Math.round(remaining))}</strong>

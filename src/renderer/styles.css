@@ -1,6 +1,6 @@
 :root {
   color-scheme: dark;
-  --surface: rgba(9, 10, 10, 0.86);
+  --surface: rgba(14, 15, 17, 0.96);
   --panel: rgba(17, 18, 18, 0.68);
   --panel-strong: rgba(5, 6, 6, 0.64);
   --detail: rgba(35, 54, 72, 0.78);
@@ -8,19 +8,19 @@
   --line: rgba(255, 255, 255, 0.16);
   --line-quiet: rgba(255, 255, 255, 0.08);
   --text: #f4efe6;
-  --muted: #aba296;
+  --muted: #bdb8b1;
   --muted-strong: #d8cec1;
-  --accent: #ff6500;
-  --accent-rgb: 255, 101, 0;
+  --accent: #ff873d;
+  --accent-rgb: 255, 135, 61;
   --accent-soft: rgba(var(--accent-rgb), 0.18);
   --accent-line: rgba(var(--accent-rgb), 0.62);
   --green: #5bea65;
   --yellow: #ffd21a;
   --blue: #4e91ff;
-  font-family: "Fusion Pixel 12px Proportional SC", "Zpix", "Courier New", monospace;
+  font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", sans-serif;
   font-synthesis: none;
   text-rendering: geometricPrecision;
-  -webkit-font-smoothing: none;
+  font-variant-numeric: tabular-nums;
 }
 
 :root[data-theme="green"] {
@@ -71,7 +71,7 @@ button {
     0 18px 55px rgba(0, 0, 0, 0.34),
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 0 0 1px rgba(255, 255, 255, 0.04);
-  backdrop-filter: blur(18px) saturate(118%);
+  backdrop-filter: blur(8px);
 }
 
 .widget::before {
@@ -290,7 +290,16 @@ button:disabled, select:disabled { opacity: .55; cursor: wait; }
 .chart-value > strong { color: var(--text); font-size: 22px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .chart-value small { margin-left: 5px; color: var(--yellow); font-size: 12px; font-weight: 400; }
 .chart-track { position: relative; height: 12px; overflow: hidden; border-radius: 4px; background: rgba(255,255,255,.1); }
-.chart-track.is-missing { height: 12px; border: 1px dashed var(--muted); background: transparent; }
+.chart-track.is-missing { display: none; }
+.chart-item:has(.is-missing) .chart-value strong { font-size: 14px; color: var(--muted); }
+.analytics-body .chart-help { margin: 10px 0; color: var(--muted-strong); font-size: 13px; line-height: 1.55; }
+.analytics-window-tabs button { flex: 1; }
+button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .meter span { transition: width 180ms ease-out; }
+  .cycle-panel { animation: reveal-panel 140ms ease-out; }
+  @keyframes reveal-panel { from { opacity: .5; transform: translateY(4px); } }
+}
 .chart-fill, .chart-range { position: absolute; top: 0; bottom: 0; background: var(--bar-color); }
 .chart-range { opacity: .4; }
 .comparison-chart .chart-verdict { margin: 14px 0 0; color: var(--text); font-size: 15px; }

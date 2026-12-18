@@ -49,7 +49,7 @@ export function UsageAnalytics({ snapshot, view, onToggle }: {
     <button className={view === "cycle" ? "api-summary-card is-expanded" : "api-summary-card"} onClick={onToggle} aria-expanded={view === "cycle"}>
       <div className="api-summary-head"><span>API 等价成本</span>{view === "cycle" ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</div>
       <strong className={current?.unknownPriceModels.length ? "has-price-gap" : ""} title={cycleCost(current)}>{cycleCost(current)}</strong>
-      <small>{current?.unknownPriceModels.length ? "部分请求尚无公开单价" : "点击查看周期图表"}</small>
+      <small>{current?.unknownPriceModels.length ? "部分模型未收录单价" : "点击查看周期图表"}</small>
     </button>
   </div></div>;
 }
@@ -97,7 +97,11 @@ function item(label: string, cycle: CycleSummary | null | undefined, metric: Met
   if (metric === "quota") {
     const observed = cycle.observedFrom && cycle.observedFrom !== cycle.observedUntil;
     if (observed && cycle.quotaDrops === 0) { value = cycle.observedPercent; text = `${value.toFixed(1)}%`; }
-    else text = cycle.quotaDrops ? "有额度回落" : "采样不足";
+    else if (observed) {
+      value = cycle.observedPercent;
+      text = "+" + value.toFixed(1) + "%";
+      note = "累计增长";
+    } else text = "等待下次采样";
   } else if (metric === "tokens") {
     if (cycle.sampleCount > 0) { value = cycle.tokenUsage.total ?? null; text = count(value); }
     else text = "无 Token 记录";
@@ -105,12 +109,12 @@ function item(label: string, cycle: CycleSummary | null | undefined, metric: Met
     if (cycle.sampleCount > 0) {
       value = cycle.costLowUsd ?? cycle.pricedCostLowUsd ?? null;
       upper = cycle.costHighUsd ?? cycle.pricedCostHighUsd ?? null;
-      text = cost(value, upper);
+      text = value == null ? "暂无单价" : cost(value, upper);
       if (cycle.costLowUsd == null && value != null) note = "部分";
     }
   } else {
     value = cycle.tokensPerPercent ? 1_000_000 / cycle.tokensPerPercent : null;
-    text = value == null ? "无法计算" : `${value.toFixed(2)}%`;
+    text = value == null ? "等待额度增长" : `${value.toFixed(2)}%`;
   }
   return { label, value, upper: upper ?? value, text, note };
 }
@@ -127,7 +131,7 @@ function ComparisonBars({ metric, items }: { metric: Metric; items: ChartItem[] 
   const a = first.value;
   const b = second.value;
   let verdict = "";
-  if (a != null && b != null) {
+  if (a != null && b != null && !first.note && !second.note) {
     if (a === b) verdict = "两者相同";
     else {
       const higher = a > b ? first.label : second.label;
@@ -179,6 +183,8 @@ function CycleChart({ snapshot }: { snapshot: UsageSnapshot | null }) {
       <button key={entry.windowId} aria-pressed={entry === selected} onClick={() => setWindowId(entry.windowId)}>{entry.label}</button>)}</div>
     <MetricTabs metric={metric} onChange={setMetric} />
     <ComparisonBars metric={metric} items={[item("本周期·进行中", cycles[0], metric), item("上周期", cycles[1], metric)]} />
+    {selected && !selected.previous && <p className="chart-help">尚未记录上周期，跨过重置时间后可对比。</p>}
+    {metric === "quota" && cycles.some(c => c?.quotaDrops) && <p className="chart-help">读数出现回落，仅累加增长部分，可能高于实际净消耗。详见下表。</p>}
     <details className="analytics-details"><summary>统计说明与明细</summary>
       <DetailTable names={["本周期", "上周期"]} cycles={cycles} />
       <p>进行中的本周期与完整上周期时长不同。单位耗额只使用已匹配到额度增长的请求。</p>

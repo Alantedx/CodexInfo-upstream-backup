@@ -1,6 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource/fusion-pixel-12px-proportional-sc";
+
 import { App } from "./App";
 import { desktopApi } from "./desktopApi";
 import "./styles.css";
